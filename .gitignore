@@ -1,0 +1,12 @@
+# Node
+node_modules/
+.nuxt/
+.output/
+.env
+dist/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.DS_Store

@@ -1,0 +1,139 @@
+{
+  // ============================================================
+  //  tsconfig.json — ContentMafia · КОНТОРА
+  //
+  //  Стратегия:
+  //  · Расширяем авто-генерируемый .nuxt/tsconfig.json, который
+  //    создаётся командой `nuxt prepare` / `postinstall`.
+  //  · Он уже содержит paths для #imports, vue-router, pinia и т.д.
+  //  · Здесь мы ТОЛЬКО добавляем переопределения, которых там нет:
+  //    - types: node (убирает «Cannot find name 'process'»)
+  //    - paths для алиасов, не покрытых Nuxt
+  //    - compilerOptions для strict-режима без лишних ошибок
+  //
+  //  ПОЧЕМУ ошибки возникали:
+  //  1. «Cannot find name 'defineNuxtConfig'»
+  //     → nuxt prepare не был запущен ИЛИ .nuxt/ отсутствует.
+  //       После `npm run postinstall` / `nuxt prepare` .nuxt/tsconfig.json
+  //       появится и все глобальные макросы (defineNuxtConfig, definePageMeta,
+  //       useRuntimeConfig и т.д.) будут видны.
+  //  2. «Cannot find name 'process'»
+  //     → в .nuxt/tsconfig.json может не быть @types/node в lib/types.
+  //       Явно добавляем "node" в types ниже.
+  //  3. «Cannot find module 'lucide-vue-next'»
+  //     → пакет не установлен (нет node_modules) ИЛИ moduleResolution
+  //       не поддерживает exports-field в package.json.
+  //       Ставим moduleResolution: "bundler" (Vite/Nuxt 3 стандарт).
+  // ============================================================
+  "extends": "./.nuxt/tsconfig.json",
+
+  "compilerOptions": {
+    // ─── Module resolution ─────────────────────────────────
+    // "bundler" — единственный правильный режим для Vite/Nuxt 3.
+    // Позволяет резолвить пакеты через поле "exports" в package.json
+    // (именно так lucide-vue-next экспортирует иконки).
+    // "node16" / "nodenext" ломают Nuxt; "node" не знает "exports".
+    "moduleResolution": "bundler",
+    "ignoreDeprecations": "6.0",
+    // ─── Module format ─────────────────────────────────────
+    // ESNext + "preserve" — сохраняем import/export как есть,
+    // Vite трансформирует их сам. Не "CommonJS" — это SSR-режим.
+    "module": "ESNext",
+    "moduleDetection": "force",
+
+    // ─── Target ────────────────────────────────────────────
+    "target": "ESNext",
+
+    // ─── Lib ───────────────────────────────────────────────
+    // dom + dom.iterable + ESNext — стандарт для браузерного кода.
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+
+    // ─── Types ─────────────────────────────────────────────
+    // "node" — убирает «Cannot find name 'process'».
+    // Nuxt 3 работает в Node.js (SSR + build scripts), поэтому
+    // @types/node обязателен.
+    // ВАЖНО: не перечисляй здесь vue, nuxt и т.д. — они уже
+    // подключены через .nuxt/tsconfig.json → types массив.
+    "types": ["node"],
+
+    // ─── Strict mode ───────────────────────────────────────
+    // strict: true покрывает: strictNullChecks, noImplicitAny,
+    // strictFunctionTypes и т.д.
+    "strict": true,
+
+    // ─── Nuxt / Vue specific ───────────────────────────────
+    // Разрешаем синтетические default-импорты (нужно для Vue).
+    "allowSyntheticDefaultImports": true,
+
+    // ESModuleInterop: нужен для корректного импорта CJS-пакетов
+    // в ESM-окружении (некоторые зависимости ещё CJS).
+    "esModuleInterop": true,
+
+    // Сохраняем значения const enum как есть (Vue 3 / Vite требует).
+    "isolatedModules": true,
+
+    // Не эмитируем JS-файлы из .ts — этим занимается Vite.
+    "noEmit": true,
+
+    // ─── JSX ───────────────────────────────────────────────
+    // "preserve" — Vite/Vue plugin обрабатывает JSX сам.
+    "jsx": "preserve",
+
+    // ─── Paths / baseUrl ───────────────────────────────────
+    // baseUrl нужен для работы path-алиасов.
+    // "~" и "@" → корень проекта (Nuxt-конвенция).
+    // Алиасы для assets / composables / stores добавлены явно,
+    // чтобы IDE видела их даже до первого `nuxt prepare`.
+    "baseUrl": ".",
+    "paths": {
+      "~/*": ["./*"],
+      "@/*": ["./*"],
+      "~~/*": ["./*"],
+      "@@/*": ["./*"],
+      "~/assets/*": ["./assets/*"],
+      "~/composables/*": ["./composables/*"],
+      "~/stores/*": ["./stores/*"],
+      "~/utils/*": ["./utils/*"],
+      "~/types/*": ["./types/*"],
+      "#app": ["./.nuxt/types/app.d.ts"],
+      "#imports": ["./.nuxt/imports.d.ts"]
+    },
+
+    // ─── Additional checks ─────────────────────────────────
+    // Полезно для отлова багов без мучений на продакшне.
+    "noUnusedLocals": false,       // отключено: мешает во время разработки
+    "noUnusedParameters": false,   // отключено: аналогично
+    "skipLibCheck": true,          // пропускаем проверку .d.ts в node_modules
+
+    // Форсируем consistent casing путей (важно на case-insensitive macOS).
+    "forceConsistentCasingInFileNames": true,
+
+    // ─── Декораторы (не нужны для Vue 3, но не мешают) ────
+    "useDefineForClassFields": true
+  },
+
+  // ─── Файлы для включения ────────────────────────────────────
+  // Явно перечисляем всё, что TypeScript должен видеть.
+  // .nuxt/tsconfig.json уже включает своё; мы добавляем лишь
+  // дополнительные глобальные декларации если они есть.
+  "include": [
+    // Авто-генерируемые декларации Nuxt (макросы, авто-импорты)
+    ".nuxt/nuxt.d.ts",
+    ".nuxt/imports.d.ts",
+    ".nuxt/components.d.ts",
+    // Весь исходный код проекта
+    "**/*.ts",
+    "**/*.tsx",
+    "**/*.vue",
+    // Кастомные декларации типов
+    "types/**/*.d.ts"
+  ],
+
+  // ─── Исключения ─────────────────────────────────────────────
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".output",
+    ".nuxt/dist"
+  ]
+}
